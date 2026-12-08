@@ -72,7 +72,10 @@ export const SettingsView: React.FC = () => {
               自動選択（メインサーバー優先）
             </option>
             <option value="worker">Cloudflare Worker（東京エッジ中継）</option>
-            <option value="render">Render（常駐APIサーバー）</option>
+            <option value="render">Render #1（常駐APIサーバー）</option>
+            <option value="render2">Render #2（分散APIサーバー）</option>
+            <option value="render3">Render #3（分散APIサーバー）</option>
+            <option value="render4">Render #4（分散APIサーバー）</option>
             <option value="direct">メインサーバー直通</option>
           </select>
 

@@ -28,7 +28,8 @@ export const RENDER_SERVER_URLS: string[] =
     : [
         'https://nikoniko-4.onrender.com',
         'https://nikoniko-dass.onrender.com',
-        'https://nikoniko-ju6x.onrender.com'
+        'https://nikoniko-ju6x.onrender.com',
+        'https://nikoniko-twn2.onrender.com'
       ];
 
 export const WORKER_SERVER_URLS: string[] =
@@ -248,6 +249,7 @@ export function resolveApiBaseUrl(method?: AppSettings['apiRouteMethod']): strin
   if (method === 'render') return RENDER_SERVER_URLS[0];
   if (method === 'render2') return RENDER_SERVER_URLS[1] || RENDER_SERVER_URLS[0];
   if (method === 'render3') return RENDER_SERVER_URLS[2] || RENDER_SERVER_URLS[0];
+  if (method === 'render4') return RENDER_SERVER_URLS[3] || RENDER_SERVER_URLS[0];
   if (method === 'worker') return CF_WORKER_URL;
   if (method === 'vercel') return getConfiguredVercelUrl() || (isGasRuntime() ? CF_WORKER_URL : '');
   if (method === 'direct') return isGasRuntime() ? CF_WORKER_URL : '';

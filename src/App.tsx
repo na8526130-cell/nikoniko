@@ -459,6 +459,7 @@ export default function App() {
     if (initial === 'render') return 'Render #1（常駐APIサーバー）を使用中';
     if (initial === 'render2') return 'Render #2（分散APIサーバー）を使用中';
     if (initial === 'render3') return 'Render #3（分散APIサーバー）を使用中';
+    if (initial === 'render4') return 'Render #4（分散APIサーバー）を使用中';
     if (initial === 'vercel') return 'Vercel サーバーAPI を使用中';
     if (initial === 'direct') return 'メインサーバー直通を使用中';
     return `自動選択（分散）: ${getAutoNodeDisplayInfo().label}`;
@@ -1659,6 +1660,7 @@ export default function App() {
       { id: 'render', url: `${RENDER_SERVER_URLS[0]}/api/health` },
       { id: 'render2', url: `${RENDER_SERVER_URLS[1]}/api/health` },
       { id: 'render3', url: `${RENDER_SERVER_URLS[2]}/api/health` },
+      { id: 'render4', url: `${RENDER_SERVER_URLS[3]}/api/health` },
       ...(vercelBase || isHostedVercel
         ? [{ id: 'vercel' as const, url: `${vercelBase}/api/health` }]
         : []),
@@ -1670,6 +1672,7 @@ export default function App() {
       render: { loading: true, ms: null, ok: null },
       render2: { loading: true, ms: null, ok: null },
       render3: { loading: true, ms: null, ok: null },
+      render4: { loading: true, ms: null, ok: null },
       ...(vercelBase || isHostedVercel ? { vercel: { loading: true, ms: null, ok: null } } : {}),
       direct: { loading: true, ms: null, ok: null }
     });
@@ -5818,7 +5821,7 @@ export default function App() {
                         <span className="material-icons">cloud</span>API中継サーバー一覧
                       </h3>
                       <p className="settings-section-note" style={{ marginBottom: 0 }}>
-                        実測の応答速度と用途を比較して接続先を選択できます（Render 3台＋Cloudflare Worker＋Vercel API対応）。
+                        実測の応答速度と用途を比較して接続先を選択できます（Render 4台＋Cloudflare Worker＋Vercel API対応）。
                       </p>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -5865,7 +5868,7 @@ export default function App() {
                         name: 'Cloudflare Worker（東京エッジ中継）',
                         badge: '推奨・1.5秒共有キャッシュ',
                         recommended: true,
-                        desc: '東京エッジ経由＋生放送HLS 1.5秒共有キャッシュ＋3台Render自動フェイルオーバー。',
+                        desc: '東京エッジ経由＋生放送HLS 1.5秒共有キャッシュ＋4台Render自動フェイルオーバー。',
                         typical: '目安 0.05〜0.50秒'
                       },
                       {
@@ -5889,7 +5892,15 @@ export default function App() {
                         name: 'Render #3（分散APIサーバー）',
                         badge: '追加ノード',
                         recommended: false,
-                        desc: '3台目のRenderノード。3台並列で生放送・検索・Base64サムネの負荷を分散します。',
+                        desc: '3台目のRenderノード。複数並列で生放送・検索・Base64サムネの負荷を分散します。',
+                        typical: '稼働時 0.36〜1.2秒'
+                      },
+                      {
+                        id: 'render4' as const,
+                        name: 'Render #4（分散APIサーバー）',
+                        badge: '追加ノード',
+                        recommended: false,
+                        desc: '4台目のRenderノード（nikoniko-twn2）。4台並列で生放送・検索・Base64サムネの負荷を分散します。',
                         typical: '稼働時 0.36〜1.2秒'
                       },
                       {
@@ -5940,6 +5951,7 @@ export default function App() {
                             else if (srv.id === 'render') setApiRouteStatus('Render #1（常駐APIサーバー）を使用中');
                             else if (srv.id === 'render2') setApiRouteStatus('Render #2（分散APIサーバー）を使用中');
                             else if (srv.id === 'render3') setApiRouteStatus('Render #3（分散APIサーバー）を使用中');
+                            else if (srv.id === 'render4') setApiRouteStatus('Render #4（分散APIサーバー）を使用中');
                             else if (srv.id === 'vercel') setApiRouteStatus('Vercel サーバーAPI を使用中');
                             else if (srv.id === 'direct') setApiRouteStatus('メインサーバー直通を使用中');
                             else setApiRouteStatus(`自動選択（分散）: ${autoNodeInfo.label}`);

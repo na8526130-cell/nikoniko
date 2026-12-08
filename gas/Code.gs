@@ -10,6 +10,7 @@ var UPSTREAM_ORIGINS = [
   'https://nikoniko-4.onrender.com',
   'https://nikoniko-dass.onrender.com',
   'https://nikoniko-ju6x.onrender.com',
+  'https://nikoniko-twn2.onrender.com',
   'https://niconico.na8526130.workers.dev'
 ];
 

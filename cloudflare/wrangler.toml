@@ -3,7 +3,7 @@ main = "worker.js"
 compatibility_date = "2024-11-01"
 
 [vars]
-RENDER_ORIGINS = "https://nikoniko-4.onrender.com,https://nikoniko-dass.onrender.com,https://nikoniko-ju6x.onrender.com"
+RENDER_ORIGINS = "https://nikoniko-4.onrender.com,https://nikoniko-dass.onrender.com,https://nikoniko-ju6x.onrender.com,https://nikoniko-twn2.onrender.com"
 # Vercelも予備として混ぜたい場合は以下にURLを設定
 VERCEL_ORIGIN = ""
 
