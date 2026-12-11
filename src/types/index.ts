@@ -126,7 +126,7 @@ export interface LiveChatComment {
 }
 
 export interface AppSettings {
-  apiRouteMethod: 'auto' | 'direct' | 'render' | 'render2' | 'render3' | 'render4' | 'worker' | 'vercel' | 'gas';
+  apiRouteMethod: 'auto' | 'direct' | 'render' | 'render2' | 'render3' | 'render4' | 'worker' | 'worker2' | 'vercel' | 'gas';
   thumbMethod: 'direct' | 'server';
   nicoPlayMethod: 'proxy' | 'direct';
   autoPlay?: boolean;

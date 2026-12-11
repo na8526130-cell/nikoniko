@@ -571,7 +571,7 @@ export function createApiApp(): express.Express {
   app.all('/api/:action', (req, res, next) => {
     const action = req.params.action;
     // Reserved internal endpoints
-    if (action === 'video' || action === 'nico' || action === 'dl' || action === 'download' || action === 'freemake') {
+    if (action === 'video' || action === 'nico' || action === 'dl' || action === 'download' || action === 'freemake' || action === 'subtitles') {
       return next();
     }
     return handleApiAction(action, req, res);
@@ -4535,7 +4535,14 @@ export function createApiApp(): express.Express {
     }
     touchLiveViewer(cleanId, viewerKey);
 
-    const workerBase = String(process.env.CF_WORKER_URL || 'https://niconico-3.na8526130.workers.dev').replace(/\/+$/, '');
+    const workerPool = String(
+      process.env.CF_WORKER_URL || 'https://niconico.i21018775.workers.dev,https://niconico.ha3838522.workers.dev'
+    )
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    const workerHash = cleanId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const workerBase = workerPool.length > 0 ? workerPool[workerHash % workerPool.length] : '';
     const useWorkerProxy = Boolean(workerBase && req.path.startsWith('/api/tools/nikoniko'));
     const masterCacheKey = `master:${cleanId}:${qualityMode}:${useWorkerProxy ? 'w' : 'd'}`;
     if (!forceRefresh) {
@@ -4628,7 +4635,14 @@ export function createApiApp(): express.Express {
             ? 'normal'
             : 'low';
     const rawTk = String(req.query.tk || '');
-    const workerBase = String(process.env.CF_WORKER_URL || 'https://niconico-3.na8526130.workers.dev').replace(/\/+$/, '');
+    const workerPool = String(
+      process.env.CF_WORKER_URL || 'https://niconico.i21018775.workers.dev,https://niconico.ha3838522.workers.dev'
+    )
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    const workerHash = cleanId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const workerBase = workerPool.length > 0 ? workerPool[workerHash % workerPool.length] : '';
     const useWorkerProxy = Boolean(workerBase && req.query.via === 'worker');
     const viaQuery = useWorkerProxy ? '&via=worker' : '';
     const subProxyBase = useWorkerProxy
@@ -5016,7 +5030,14 @@ export function createApiApp(): express.Express {
         headers: NICO_API_HEADERS,
         signal: AbortSignal.timeout(5000)
       });
-      if (!resp.ok) return res.status(resp.status).json({ success: false, error: '静画情報の取得に失敗しました' });
+      if (!resp.ok) {
+        return res.status(resp.status).json({
+          success: false,
+          error: resp.status === 403
+            ? '静画サーバーのアクセス制限（海外IP/WAF 403）により取得できませんでした'
+            : '静画情報の取得に失敗しました'
+        });
+      }
       const xml = await resp.text();
       if (!xml.includes('<image>')) {
         return res.status(404).json({ success: false, error: '指定した静画が見つかりませんでした' });
@@ -5052,7 +5073,18 @@ export function createApiApp(): express.Express {
         signal: AbortSignal.timeout(6000)
       });
       if (!resp.ok) {
-        return res.status(404).json({ success: false, error: `「${word}」の大百科記事が見つかりませんでした`, url: targetUrl });
+        if (resp.status === 403) {
+          return res.status(403).json({
+            success: false,
+            error: '大百科サーバーのアクセス制限（海外IP/WAF 403）により取得できませんでした',
+            url: targetUrl
+          });
+        }
+        return res.status(resp.status === 404 ? 404 : resp.status).json({
+          success: false,
+          error: `「${word}」の大百科記事が見つかりませんでした`,
+          url: targetUrl
+        });
       }
       const html = await resp.text();
       const titleMatch = html.match(/<title>([^<]+)<\/title>/i);

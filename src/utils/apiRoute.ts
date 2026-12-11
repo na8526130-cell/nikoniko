@@ -35,7 +35,7 @@ export const RENDER_SERVER_URLS: string[] =
 export const WORKER_SERVER_URLS: string[] =
   envWorkerUrls.length > 0
     ? envWorkerUrls
-    : ['https://niconico-3.na8526130.workers.dev', 'https://niconico.na8526130.workers.dev'];
+    : ['https://niconico.i21018775.workers.dev', 'https://niconico.ha3838522.workers.dev'];
 
 export const RENDER_SERVER_URL = RENDER_SERVER_URLS[0];
 export const CF_WORKER_URL = WORKER_SERVER_URLS[0];
@@ -250,7 +250,8 @@ export function resolveApiBaseUrl(method?: AppSettings['apiRouteMethod']): strin
   if (method === 'render2') return RENDER_SERVER_URLS[1] || RENDER_SERVER_URLS[0];
   if (method === 'render3') return RENDER_SERVER_URLS[2] || RENDER_SERVER_URLS[0];
   if (method === 'render4') return RENDER_SERVER_URLS[3] || RENDER_SERVER_URLS[0];
-  if (method === 'worker') return CF_WORKER_URL;
+  if (method === 'worker') return WORKER_SERVER_URLS[0];
+  if (method === 'worker2') return WORKER_SERVER_URLS[1] || WORKER_SERVER_URLS[0];
   if (method === 'vercel') return getConfiguredVercelUrl() || (isGasRuntime() ? CF_WORKER_URL : '');
   if (method === 'direct') return isGasRuntime() ? CF_WORKER_URL : '';
   return getAutoNodeDisplayInfo().baseUrl;
@@ -336,7 +337,7 @@ export async function apiFetch(
   let lastErr: unknown = null;
   let sawQuota = false;
 
-  for (let i = 0; i < Math.min(4, ordered.length); i++) {
+  for (let i = 0; i < Math.min(ordered.length, 7); i++) {
     const node = ordered[i];
     const target = node.baseUrl ? `${node.baseUrl}${path}` : path;
     try {

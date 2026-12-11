@@ -3,7 +3,7 @@ import Hls from 'hls.js';
 import { Video, ViewType, Review, ChannelSubscription, Playlist, NicoComment, LiveProgram, LiveChatComment, AppSettings } from './types';
 import { INITIAL_VIDEOS, INITIAL_REVIEWS } from './data/mockVideos';
 import { downloadNiconicoInBrowser } from './utils/nicoDownload';
-import { buildApiUrl, apiFetch, isGasRuntime, getAutoNodeDisplayInfo, rerollAutoNode, getLiveViewerId, getConfiguredVercelUrl, RENDER_SERVER_URLS, QUOTA_EXCEEDED_EVENT, QUOTA_EXCEEDED_MESSAGE, LIVE_CAPACITY_FULL_MESSAGE } from './utils/apiRoute';
+import { buildApiUrl, apiFetch, isGasRuntime, getAutoNodeDisplayInfo, rerollAutoNode, getLiveViewerId, getConfiguredVercelUrl, RENDER_SERVER_URLS, WORKER_SERVER_URLS, CF_WORKER_URL, QUOTA_EXCEEDED_EVENT, QUOTA_EXCEEDED_MESSAGE, LIVE_CAPACITY_FULL_MESSAGE } from './utils/apiRoute';
 import { ThumbImg, resolveThumbnailDataUrl } from './components/ThumbImg';
 import { convertSearchQuery, toSearchHiragana, getLocalSearchSuggestions, getLocalKanjiCandidates, SearchConversionResult } from './utils/searchQuery';
 import { buildFullscreenDanmakuCues } from './utils/subtitles';
@@ -455,7 +455,8 @@ export default function App() {
   const apiCall = (path: string, init?: RequestInit) => apiFetch(path, init, settings.apiRouteMethod);
   const [apiRouteStatus, setApiRouteStatus] = useState<string>(() => {
     const initial = getSettings().apiRouteMethod;
-    if (initial === 'worker') return 'Cloudflare Worker（東京エッジ中継）を使用中';
+    if (initial === 'worker') return 'Cloudflare Worker #1（東京エッジ中継）を使用中';
+    if (initial === 'worker2') return 'Cloudflare Worker #2（東京エッジ中継）を使用中';
     if (initial === 'render') return 'Render #1（常駐APIサーバー）を使用中';
     if (initial === 'render2') return 'Render #2（分散APIサーバー）を使用中';
     if (initial === 'render3') return 'Render #3（分散APIサーバー）を使用中';
@@ -1656,7 +1657,8 @@ export default function App() {
     const isHostedVercel = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
     const targets: Array<{ id: AppSettings['apiRouteMethod']; url: string }> = [
       { id: 'auto', url: autoHealthUrl },
-      { id: 'worker', url: 'https://niconico-3.na8526130.workers.dev/health' },
+      { id: 'worker', url: `${WORKER_SERVER_URLS[0]}/health` },
+      { id: 'worker2', url: `${WORKER_SERVER_URLS[1]}/health` },
       { id: 'render', url: `${RENDER_SERVER_URLS[0]}/api/health` },
       { id: 'render2', url: `${RENDER_SERVER_URLS[1]}/api/health` },
       { id: 'render3', url: `${RENDER_SERVER_URLS[2]}/api/health` },
@@ -1669,6 +1671,7 @@ export default function App() {
     setApiBenchmarks({
       auto: { loading: true, ms: null, ok: null },
       worker: { loading: true, ms: null, ok: null },
+      worker2: { loading: true, ms: null, ok: null },
       render: { loading: true, ms: null, ok: null },
       render2: { loading: true, ms: null, ok: null },
       render3: { loading: true, ms: null, ok: null },
@@ -5821,7 +5824,7 @@ export default function App() {
                         <span className="material-icons">cloud</span>API中継サーバー一覧
                       </h3>
                       <p className="settings-section-note" style={{ marginBottom: 0 }}>
-                        実測の応答速度と用途を比較して接続先を選択できます（Render 4台＋Cloudflare Worker＋Vercel API対応）。
+                        実測の応答速度と用途を比較して接続先を選択できます（Render 4台＋Cloudflare Worker 2台＋Vercel API対応）。
                       </p>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -5865,10 +5868,18 @@ export default function App() {
                       },
                       {
                         id: 'worker' as const,
-                        name: 'Cloudflare Worker（東京エッジ中継）',
+                        name: 'Cloudflare Worker #1（東京エッジ中継）',
                         badge: '推奨・1.5秒共有キャッシュ',
                         recommended: true,
-                        desc: '東京エッジ経由＋生放送HLS 1.5秒共有キャッシュ＋4台Render自動フェイルオーバー。',
+                        desc: '東京エッジ経由（i21018775）＋生放送HLS 1.5秒共有キャッシュ＋4台Render自動フェイルオーバー。',
+                        typical: '目安 0.05〜0.50秒'
+                      },
+                      {
+                        id: 'worker2' as const,
+                        name: 'Cloudflare Worker #2（東京エッジ中継）',
+                        badge: '推奨・併用ノード',
+                        recommended: true,
+                        desc: '東京エッジ経由（ha3838522）＋1号機との併用・負荷分散＋4台Render自動フェイルオーバー。',
                         typical: '目安 0.05〜0.50秒'
                       },
                       {
@@ -5947,7 +5958,8 @@ export default function App() {
                             const updated = { ...settings, apiRouteMethod: srv.id };
                             setSettings(updated);
                             saveSettings(updated);
-                            if (srv.id === 'worker') setApiRouteStatus('Cloudflare Worker（東京エッジ中継）を使用中');
+                            if (srv.id === 'worker') setApiRouteStatus('Cloudflare Worker #1（東京エッジ中継）を使用中');
+                            else if (srv.id === 'worker2') setApiRouteStatus('Cloudflare Worker #2（東京エッジ中継）を使用中');
                             else if (srv.id === 'render') setApiRouteStatus('Render #1（常駐APIサーバー）を使用中');
                             else if (srv.id === 'render2') setApiRouteStatus('Render #2（分散APIサーバー）を使用中');
                             else if (srv.id === 'render3') setApiRouteStatus('Render #3（分散APIサーバー）を使用中');

@@ -518,7 +518,7 @@ function createApiApp() {
   });
   app2.all("/api/:action", (req, res, next) => {
     const action = req.params.action;
-    if (action === "video" || action === "nico" || action === "dl" || action === "download" || action === "freemake") {
+    if (action === "video" || action === "nico" || action === "dl" || action === "download" || action === "freemake" || action === "subtitles") {
       return next();
     }
     return handleApiAction(action, req, res);
@@ -4004,7 +4004,11 @@ Cookie: ${allCookies}\r
       });
     }
     touchLiveViewer(cleanId, viewerKey);
-    const workerBase = String(process.env.CF_WORKER_URL || "https://niconico-3.na8526130.workers.dev").replace(/\/+$/, "");
+    const workerPool = String(
+      process.env.CF_WORKER_URL || "https://niconico.i21018775.workers.dev,https://niconico.ha3838522.workers.dev"
+    ).split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+    const workerHash = cleanId.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const workerBase = workerPool.length > 0 ? workerPool[workerHash % workerPool.length] : "";
     const useWorkerProxy = Boolean(workerBase && req.path.startsWith("/api/tools/nikoniko"));
     const masterCacheKey = `master:${cleanId}:${qualityMode}:${useWorkerProxy ? "w" : "d"}`;
     if (!forceRefresh) {
@@ -4085,7 +4089,11 @@ Cookie: ${allCookies}\r
     const qParam = String(req.query.quality || "").toLowerCase();
     const qualityMode = qParam === "audio_only" ? "audio_only" : qParam === "high" ? "high" : qParam === "normal" ? "normal" : "low";
     const rawTk = String(req.query.tk || "");
-    const workerBase = String(process.env.CF_WORKER_URL || "https://niconico-3.na8526130.workers.dev").replace(/\/+$/, "");
+    const workerPool = String(
+      process.env.CF_WORKER_URL || "https://niconico.i21018775.workers.dev,https://niconico.ha3838522.workers.dev"
+    ).split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+    const workerHash = cleanId.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const workerBase = workerPool.length > 0 ? workerPool[workerHash % workerPool.length] : "";
     const useWorkerProxy = Boolean(workerBase && req.query.via === "worker");
     const viaQuery = useWorkerProxy ? "&via=worker" : "";
     const subProxyBase = useWorkerProxy ? `${workerBase}/live/${encodeURIComponent(cleanId)}/proxy` : "/api/nico/live/hls/proxy";
@@ -4430,7 +4438,12 @@ Cookie: ${allCookies}\r
         headers: NICO_API_HEADERS,
         signal: AbortSignal.timeout(5e3)
       });
-      if (!resp.ok) return res.status(resp.status).json({ success: false, error: "\u9759\u753B\u60C5\u5831\u306E\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F" });
+      if (!resp.ok) {
+        return res.status(resp.status).json({
+          success: false,
+          error: resp.status === 403 ? "\u9759\u753B\u30B5\u30FC\u30D0\u30FC\u306E\u30A2\u30AF\u30BB\u30B9\u5236\u9650\uFF08\u6D77\u5916IP/WAF 403\uFF09\u306B\u3088\u308A\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F" : "\u9759\u753B\u60C5\u5831\u306E\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F"
+        });
+      }
       const xml = await resp.text();
       if (!xml.includes("<image>")) {
         return res.status(404).json({ success: false, error: "\u6307\u5B9A\u3057\u305F\u9759\u753B\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F" });
@@ -4464,7 +4477,18 @@ Cookie: ${allCookies}\r
         signal: AbortSignal.timeout(6e3)
       });
       if (!resp.ok) {
-        return res.status(404).json({ success: false, error: `\u300C${word}\u300D\u306E\u5927\u767E\u79D1\u8A18\u4E8B\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F`, url: targetUrl });
+        if (resp.status === 403) {
+          return res.status(403).json({
+            success: false,
+            error: "\u5927\u767E\u79D1\u30B5\u30FC\u30D0\u30FC\u306E\u30A2\u30AF\u30BB\u30B9\u5236\u9650\uFF08\u6D77\u5916IP/WAF 403\uFF09\u306B\u3088\u308A\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
+            url: targetUrl
+          });
+        }
+        return res.status(resp.status === 404 ? 404 : resp.status).json({
+          success: false,
+          error: `\u300C${word}\u300D\u306E\u5927\u767E\u79D1\u8A18\u4E8B\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F`,
+          url: targetUrl
+        });
       }
       const html = await resp.text();
       const titleMatch = html.match(/<title>([^<]+)<\/title>/i);

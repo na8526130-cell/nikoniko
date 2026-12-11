@@ -1,18 +1,21 @@
 /**
- * ZERO-ニコ動 Google Apps Script (GAS) Web App サーバーコード
+ * ZERO-ニコ動 Google Apps Script (GAS) Web App サーバーコード (最新版)
  * ファイル名: Code.gs (または コード.gs)
  * 同じプロジェクト内に「index.html」（/gas/index.html）を作成し、
  * 「デプロイ」→「新しいデプロイ」→「ウェブアプリ」から公開してください。
  */
 
 var UPSTREAM_ORIGINS = [
-  'https://niconico-3.na8526130.workers.dev',
-  'https://nikoniko-4.onrender.com',
-  'https://nikoniko-dass.onrender.com',
-  'https://nikoniko-ju6x.onrender.com',
+  'https://niconico.i21018775.workers.dev',
+  'https://niconico.ha3838522.workers.dev',
   'https://nikoniko-twn2.onrender.com',
-  'https://niconico.na8526130.workers.dev'
+  'https://nikoniko-ju6x.onrender.com',
+  'https://nikoniko-4.onrender.com',
+  'https://nikoniko-dass.onrender.com'
 ];
+
+// 先頭4ノード（Worker #1/#2 + Render #4/#3）を優先分散対象とし、残りはフォールバック
+var PRIMARY_ACTIVE_COUNT = 4;
 
 function doGet(e) {
   var template = HtmlService.createHtmlOutputFromFile('index');
@@ -39,9 +42,11 @@ function isBinaryContentType_(ct) {
     low.indexOf('image/') === 0 ||
     low.indexOf('video/') === 0 ||
     low.indexOf('audio/') === 0 ||
+    low.indexOf('font/') === 0 ||
     low.indexOf('application/octet-stream') === 0 ||
     low.indexOf('binary/octet-stream') === 0 ||
-    low.indexOf('application/mp4') === 0
+    low.indexOf('application/mp4') === 0 ||
+    low.indexOf('application/mp2t') === 0
   );
 }
 
@@ -115,7 +120,7 @@ function gasApiProxy(path, method, headersObj, bodyText) {
       ok: true,
       contentType: 'application/json; charset=utf-8',
       isBase64: false,
-      body: JSON.stringify({ ok: true, status: 'ok', runtime: 'gas' })
+      body: JSON.stringify({ ok: true, status: 'ok', runtime: 'gas', upstreams: UPSTREAM_ORIGINS.length })
     };
   }
 
@@ -126,9 +131,11 @@ function gasApiProxy(path, method, headersObj, bodyText) {
     (pathname === '/api/thumb-base64' ||
       pathname === '/api/nico-base64' ||
       pathname === '/api/nico/ranking' ||
+      pathname === '/api/subtitles' ||
+      pathname.indexOf('/api/nico/video/') === 0 ||
       (pathname === '/api/freemake/stream-info' && !/\blv\d+\b/i.test(cleanPath)));
   var cacheKey = isCacheableGet
-    ? 'znp_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cleanPath)).slice(0, 40)
+    ? 'znp2_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cleanPath)).slice(0, 40)
     : '';
 
   if (cacheKey) {
@@ -140,11 +147,20 @@ function gasApiProxy(path, method, headersObj, bodyText) {
     } catch (e) {}
   }
 
+  var activeCount = Math.min(PRIMARY_ACTIVE_COUNT, UPSTREAM_ORIGINS.length);
   var nicoMatch = cleanPath.match(/((?:sm|so|nm|lv)\d+)/i);
-  var startIdx = nicoMatch ? hashPickIndex_(nicoMatch[1].toLowerCase(), UPSTREAM_ORIGINS.length) : 0;
+  var startIdx = nicoMatch ? hashPickIndex_(nicoMatch[1].toLowerCase(), activeCount) : 0;
+
+  var orderIndices = [];
+  for (var a = 0; a < activeCount; a++) {
+    orderIndices.push((startIdx + a) % activeCount);
+  }
+  for (var b = activeCount; b < UPSTREAM_ORIGINS.length; b++) {
+    orderIndices.push(b);
+  }
 
   var reqHeaders = {
-    'User-Agent': 'ZERO-Nico-GAS/1.0'
+    'User-Agent': 'ZERO-Nico-GAS/2.0'
   };
   if (headersObj && typeof headersObj === 'object') {
     for (var hk in headersObj) {
@@ -158,12 +174,9 @@ function gasApiProxy(path, method, headersObj, bodyText) {
   }
 
   var lastPayload = null;
-  for (var i = 0; i < UPSTREAM_ORIGINS.length; i++) {
-    var origin = UPSTREAM_ORIGINS[(startIdx + i) % UPSTREAM_ORIGINS.length];
+  for (var i = 0; i < orderIndices.length; i++) {
+    var origin = UPSTREAM_ORIGINS[orderIndices[i]];
     var targetUrl = origin + cleanPath;
-    if (pathname === '/api/health' && origin.indexOf('workers.dev') !== -1) {
-      targetUrl = origin + '/health';
-    }
     try {
       var fetchOpts = {
         method: httpMethod.toLowerCase(),
@@ -200,7 +213,12 @@ function gasApiProxy(path, method, headersObj, bodyText) {
         return payload;
       }
       lastPayload = payload;
-      var retryable404 = status === 404 && pathname.indexOf('/api/dl/progress/') !== 0 && pathname.indexOf('/api/dl/file/') !== 0;
+      var retryable404 =
+        status === 404 &&
+        pathname.indexOf('/api/dl/progress/') !== 0 &&
+        pathname.indexOf('/api/dl/file/') !== 0 &&
+        pathname.indexOf('/api/nico/dic/') !== 0 &&
+        pathname.indexOf('/api/nico/seiga/') !== 0;
       if (!retryable404 && status !== 502 && status !== 503 && status !== 504 && status !== 429) {
         break;
       }
@@ -235,6 +253,7 @@ function gasApiProxy(path, method, headersObj, bodyText) {
 
 /**
  * 任意: 時間主導型トリガー（10分ごと）に設定すると Render サーバーを常時起動状態に保てます
+ * 手動実行すると各中継サーバーのステータスがログに出力されます
  */
 function gasWarmOrigins() {
   var reqs = UPSTREAM_ORIGINS.map(function (origin) {
@@ -244,5 +263,13 @@ function gasWarmOrigins() {
       muteHttpExceptions: true
     };
   });
-  UrlFetchApp.fetchAll(reqs);
+  var resps = UrlFetchApp.fetchAll(reqs);
+  var summary = [];
+  for (var i = 0; i < UPSTREAM_ORIGINS.length; i++) {
+    var code = resps[i] ? resps[i].getResponseCode() : 0;
+    summary.push({ origin: UPSTREAM_ORIGINS[i], status: code, ok: code >= 200 && code < 300 });
+  }
+  Logger.log(JSON.stringify(summary));
+  return summary;
 }
+
