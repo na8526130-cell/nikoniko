@@ -1450,7 +1450,7 @@ export default function App() {
               (mediaEl as HTMLVideoElement).disableRemotePlayback = true;
             }
             const hls = new Hls({
-              enableWorker: hasNativeMSE,
+              enableWorker: hasNativeMSE && !isGasRuntime(),
               lowLatencyMode: false,
               ...(isLiveBroadcast
                 ? {
@@ -3548,6 +3548,8 @@ export default function App() {
             <a
               href={dlReadyFileUrl}
               download={dlReadyFileName}
+              target="_blank"
+              rel="noopener noreferrer"
               style={{
                 padding: '10px 20px',
                 background: '#0088cc',
@@ -5676,6 +5678,8 @@ export default function App() {
                             <a
                               href={item.fileUrl}
                               download={item.fileName}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="zero-primary-btn"
                               style={{ padding: '6px 12px', fontSize: '12px', textDecoration: 'none' }}
                             >

@@ -48,6 +48,26 @@ export const QUOTA_EXCEEDED_EVENT = 'zero:quota-exceeded';
 
 const AUTO_NODE_KEY = 'zeroAutoNodeBase';
 const VIEWER_ID_KEY = 'zeroLiveViewerId';
+const NODE_COOLDOWN_MS = 60_000;
+const unhealthyNodeUntil = new Map<string, number>();
+
+function markNodeUnhealthy(baseUrl: string): void {
+  unhealthyNodeUntil.set(baseUrl, Date.now() + NODE_COOLDOWN_MS);
+}
+
+function clearNodeUnhealthy(baseUrl: string): void {
+  unhealthyNodeUntil.delete(baseUrl);
+}
+
+function isNodeHealthy(baseUrl: string): boolean {
+  const until = unhealthyNodeUntil.get(baseUrl);
+  if (!until) return true;
+  if (Date.now() >= until) {
+    unhealthyNodeUntil.delete(baseUrl);
+    return true;
+  }
+  return false;
+}
 
 export interface AutoNodeInfo {
   baseUrl: string;
@@ -222,9 +242,11 @@ export function getAutoNodeDisplayInfo(): AutoNodeInfo {
   const saved = store?.getItem(AUTO_NODE_KEY);
   if (saved !== null) {
     const matched = candidates.find((c) => c.baseUrl === saved);
-    if (matched) return matched;
+    if (matched && isNodeHealthy(matched.baseUrl)) return matched;
   }
-  const picked = candidates[Math.floor(Math.random() * candidates.length)] || candidates[0];
+  const healthy = candidates.filter((c) => isNodeHealthy(c.baseUrl));
+  const pool = healthy.length > 0 ? healthy : candidates;
+  const picked = pool[Math.floor(Math.random() * pool.length)] || candidates[0];
   try {
     store?.setItem(AUTO_NODE_KEY, picked.baseUrl);
   } catch {}
@@ -237,7 +259,8 @@ export function rerollAutoNode(excludeBaseUrl?: string): AutoNodeInfo {
     excludeBaseUrl !== undefined
       ? candidates.filter((c) => c.baseUrl !== excludeBaseUrl)
       : candidates;
-  const pool = filtered.length > 0 ? filtered : candidates;
+  const healthy = filtered.filter((c) => isNodeHealthy(c.baseUrl));
+  const pool = healthy.length > 0 ? healthy : (filtered.length > 0 ? filtered : candidates);
   const picked = pool[Math.floor(Math.random() * pool.length)] || candidates[0];
   try {
     getSessionStore()?.setItem(AUTO_NODE_KEY, picked.baseUrl);
@@ -328,9 +351,13 @@ export async function apiFetch(
 
   const candidates = getDistributedCandidates();
   const current = getAutoNodeDisplayInfo();
+  const rest = candidates.filter((c) => c.baseUrl !== current.baseUrl);
+  const restHealthy = rest.filter((c) => isNodeHealthy(c.baseUrl));
+  const restUnhealthy = rest.filter((c) => !isNodeHealthy(c.baseUrl));
   const ordered = [
     current,
-    ...candidates.filter((c) => c.baseUrl !== current.baseUrl)
+    ...restHealthy,
+    ...restUnhealthy
   ];
 
   let lastResp: Response | null = null;
@@ -345,6 +372,7 @@ export async function apiFetch(
       lastResp = resp;
       if (resp.status === 429) {
         sawQuota = true;
+        markNodeUnhealthy(node.baseUrl);
         rerollAutoNode(node.baseUrl);
         continue;
       }
@@ -356,14 +384,17 @@ export async function apiFetch(
         const cloned = resp.clone();
         const txt = await cloned.text().catch(() => '');
         if (txt.includes('LIVE_CAPACITY_FULL')) {
+          clearNodeUnhealthy(node.baseUrl);
           return resp;
         }
         if (isQuotaExceededResponse(resp.status, txt)) {
           sawQuota = true;
         }
+        markNodeUnhealthy(node.baseUrl);
         rerollAutoNode(node.baseUrl);
         continue;
       }
+      clearNodeUnhealthy(node.baseUrl);
       if (node.baseUrl !== current.baseUrl) {
         try {
           getSessionStore()?.setItem(AUTO_NODE_KEY, node.baseUrl);
@@ -372,6 +403,7 @@ export async function apiFetch(
       return resp;
     } catch (err) {
       lastErr = err;
+      markNodeUnhealthy(node.baseUrl);
       rerollAutoNode(node.baseUrl);
     }
   }

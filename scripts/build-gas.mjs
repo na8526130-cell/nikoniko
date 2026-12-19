@@ -21,6 +21,9 @@ if (fs.existsSync(faviconPath)) {
   html = html.replace(/href="\/favicon\.svg"/g, () => `href="${dataUri}"`);
 }
 
+// Remove modulepreload hints that cannot resolve inside GAS HtmlService
+html = html.replace(/<link\b[^>]*rel=["']modulepreload["'][^>]*>\s*/gi, '');
+
 // Inline built CSS stylesheets (<link rel="stylesheet" ... href="/assets/...">)
 html = html.replace(
   /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](\/assets\/[^"']+)["'][^>]*>/gi,
@@ -32,15 +35,23 @@ html = html.replace(
   }
 );
 
-// Extract and inline built module scripts before </body> so #root & styles are always parsed first
+// Extract and inline built scripts before </body> so #root & styles are always parsed first
 const inlineScripts = [];
 html = html.replace(
   /<script\b[^>]*src=["'](\/assets\/[^"']+)["'][^>]*>\s*<\/script>/gi,
   (fullTag, srcPath) => {
     const jsFile = path.join(distDir, srcPath.replace(/^\/+/, ''));
     if (!fs.existsSync(jsFile)) return fullTag;
-    const jsText = fs.readFileSync(jsFile, 'utf8').replace(/<\/script>/gi, '<\\/script>');
-    inlineScripts.push(`<script type="module">\n${jsText}\n</script>`);
+    const jsText = fs.readFileSync(jsFile, 'utf8').replace(/<\/script/gi, '<\\/script');
+    const needsModule =
+      /\bimport\.meta\b/.test(jsText) ||
+      /^import\b|\bimport\s*[\{"']/m.test(jsText) ||
+      /^export\b|\bexport\s*\{/m.test(jsText);
+    inlineScripts.push(
+      needsModule
+        ? `<script type="module">\n${jsText}\n</script>`
+        : `<script>\n${jsText}\n</script>`
+    );
     return '';
   }
 );

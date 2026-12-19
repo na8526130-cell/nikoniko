@@ -22,6 +22,8 @@ function doGet(e) {
   return template
     .setTitle('ZERO-ニコ動')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
+    .addMetaTag('color-scheme', 'light dark')
+    .addMetaTag('theme-color', '#7a7a7a')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -194,7 +196,8 @@ function gasApiProxy(path, method, headersObj, bodyText) {
       var resp = UrlFetchApp.fetch(targetUrl, fetchOpts);
       var status = resp.getResponseCode();
       var respHeaders = resp.getHeaders();
-      var ct = String(respHeaders['Content-Type'] || respHeaders['content-type'] || 'application/json; charset=utf-8');
+      var rawCt = respHeaders['Content-Type'] || respHeaders['content-type'] || 'application/json; charset=utf-8';
+      var ct = String(Array.isArray(rawCt) ? rawCt[0] : rawCt);
       var isBin = isBinaryContentType_(ct);
       var payload = {
         status: status,
