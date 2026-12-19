@@ -22,8 +22,6 @@ function doGet(e) {
   return template
     .setTitle('ZERO-ニコ動')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
-    .addMetaTag('color-scheme', 'light dark')
-    .addMetaTag('theme-color', '#7a7a7a')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
